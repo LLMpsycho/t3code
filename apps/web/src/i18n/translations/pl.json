@@ -8034,7 +8034,31 @@
   ],
   "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "To połączenie nie może zmieniać kontroli wersji.",
-  "dd20b2bcee55a644": "To działanie jest obecnie niedostępne.",
+  "8b8dbef836b59aaa": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "CR",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "53a916e7afd3c293": [
+    "Open ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " #",
+    ["number"]
+  ],
   "b9fa6a610a905851": "Działanie nie powiodło się",
   "8036f22bc1ae4863": [
     "Utworzono ",
@@ -8057,22 +8081,8 @@
   "a2387337845d97a8": "Otwieranie w edytorze jest niedostępne.",
   "f82a455291991916": "Nie udało się otworzyć pliku",
   "6a79152ed8331ff2": "Inicjalizacja gita nie powiodła się",
-  "e6283a02e2eee449": [
-    "Odłączony HEAD: utwórz i checkoutnij gałąź, aby włączyć działania push i ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenie zmian",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
   "dd0d376a9100cb49": ["Działania git dla ", ["name"]],
   "2baafdd458681dbe": "Działania git",
-  "ef55448144914e38": "Opcje działań git",
   "8f4547d7366e4b98": "(odłączony HEAD)",
   "3e3cc42a6d8bb601": "Uwzględnij wszystkie pliki",
   "0e45d94d1401d20c": ["(", ["selected"], " z ", ["total"], ")"],
@@ -8106,11 +8116,8 @@
   "77b5f98f1f9a4ca7": "Dalej",
   "5148c9a30e4a5260": "Publikowanie...",
   "59bb4331e9a8536d": "Opublikuj",
-  "f22254f79a6d8ae3": "Opublikuj repozytorium...",
-  "895e269833827873": "Za upstreamem. Najpierw pull/rebase.",
   "f1f3d81d2a97f0ed": "Inicjalizowanie...",
   "463a465f7da99e88": "Zainicjalizuj git",
-  "f138b297bd462725": "Opcje działań git",
   "2f138fe15b316411": "Wczytywanie sum",
   "52a49c91029053f0": "Folder",
   "49ab62abc64e7594": "Domyślna gałąź",
@@ -8124,6 +8131,7 @@
   "0bafdf01b3799538": "Commit",
   "2d786f6466f42ba1": "Przerwij",
   "809d74fd98dd8b0f": "Checkoutnij gałąź funkcjonalności i kontynuuj",
+  "f9a784e6bb7a3fad": "Pull latest changes from upstream",
   "cfb1a85746fe42a4": "Dodawanie gwiazdki…",
   "567b7f461cf778d0": "Dzięki za gwiazdkę!",
   "db949852ac5b4c41": "To naprawdę pomaga T3 Code rosnąć.",
@@ -9306,7 +9314,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesty", "mr": "merge requesty", "other": "pull requesty" }
+            {
+              "cr": "change requesty",
+              "mr": "merge requesty",
+              "other": "pull requesty"
+            }
           ]
         ],
         "many": [
@@ -9315,7 +9327,11 @@
           [
             "term",
             "select",
-            { "cr": "change requestów", "mr": "merge requestów", "other": "pull requestów" }
+            {
+              "cr": "change requestów",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
           ]
         ],
         "one": [
@@ -9324,7 +9340,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -9333,7 +9353,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesta", "mr": "merge requesta", "other": "pull requesta" }
+            {
+              "cr": "change requesta",
+              "mr": "merge requesta",
+              "other": "pull requesta"
+            }
           ]
         ]
       }
@@ -14775,7 +14799,17 @@
   "ec4bf0bce12d6b9c": "Podlinkowywanie...",
   "3e42814d5a07cf27": "Podlinkuj",
   "2fa87a620c5db1e0": "Podlinkuj pull requesta",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " chce scalić do ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce scalić do ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Nie udało się zapisać dostępu opiekuna",
   "0132728080519974": [
     "Nie udało się skopiować linku do ",
@@ -16629,7 +16663,14 @@
   "90084d8fffa782d8": "Powiązane przez Ciebie",
   "d7ed527e069220cf": "Utworzone z tego wątku",
   "8f6d43742110dd63": "Powiązane przez agenta",
-  "a3d03da7c8b9912e": ["powiązano", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "powiązano",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Znalezione w stacku",
   "edd5611a96a67013": "Odrzucone",
   "3d6039f3e56f6448": "Oczekiwanie na stan hosta",
@@ -17408,7 +17449,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25433,8 +25479,21 @@
   "a0a40e4f3b7652dd": [["label"], ": wpisy"],
   "6bfbb7478e35f0f6": "słownik",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" przez ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " przez ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "c626556267b04869": "Nie wysłano podyktowanej wiadomości. Zabezpiecz lub usuń klucze w pierwotnej wersji roboczej i wyślij ponownie.",
@@ -25458,11 +25517,21 @@
     " w ustawieniach Kontroli wersji."
   ],
   "a21254b9f28477f8": ["Konto ", ["label"], " dla ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Domyślne (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Domyślne (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Domyślne",
   "9074ac3bf0bf490a": [
     "Ten login nie jest już zalogowany, więc ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " używa konta domyślnego."
   ],
   "4e1b110c75783939": "Usuń nadpisanie",

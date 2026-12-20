@@ -429,7 +429,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
   });
 });
 
-it("names the Changes row's line counts in words for screen readers", async () => {
+it("names the Changes row's line counts in words for screen readers and shows Commit, Push, and PR buttons", async () => {
   using fixture = setup({
     workspaceRoot: "/work/repo",
     folder: "/work/repo",
@@ -444,6 +444,9 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /^Changes/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+  await expect.element(page.getByRole("button", { name: "Commit", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Push", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "PR", exact: true })).toBeVisible();
 });
 
 it("lists a linked issue when the project root is not a repository", async () => {
