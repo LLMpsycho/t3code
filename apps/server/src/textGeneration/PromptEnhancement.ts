@@ -2,7 +2,20 @@ import {
   PromptEnhanceError,
   type PromptEnhanceInput,
   type PromptEnhanceResult,
+  type PromptProjectContext,
 } from "@t3tools/contracts";
+import {
+  extractPromptFileReferences,
+  extractPromptKeywords,
+  isSensitivePromptContextPath,
+  MAX_PROMPT_CONTEXT_EXPLICIT_FILE_CHARS,
+  MAX_PROMPT_CONTEXT_FILE_TREE_ENTRIES,
+  MAX_PROMPT_CONTEXT_GUIDE_FILE_CHARS,
+  MAX_PROMPT_CONTEXT_KEYWORD_RESULTS,
+  MAX_PROMPT_CONTEXT_TOTAL_CHARS,
+  PROMPT_CONTEXT_GUIDE_FILES,
+  truncatePromptContextExcerpt,
+} from "@t3tools/shared/promptContext";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -13,108 +26,31 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspaceEntries from "../workspace/WorkspaceEntries.ts";
 import * as TextGeneration from "./TextGeneration.ts";
 
-const MAX_FILE_TREE_ENTRIES = 180;
-const MAX_KEYWORD_SEARCHES = 4;
-const MAX_KEYWORD_RESULTS = 12;
-const MAX_EXPLICIT_FILE_READS = 4;
-const MAX_EXPLICIT_FILE_CHARS = 4_000;
-const MAX_GUIDE_FILE_CHARS = 3_000;
-const MAX_TOTAL_CONTEXT_CHARS = 20_000;
+export { extractPromptFileReferences, extractPromptKeywords };
 
-const PROJECT_GUIDE_FILES = [
-  "AGENTS.md",
-  "CLAUDE.md",
-  "CONCEPTS.md",
-  "package.json",
-  "Cargo.toml",
-  "pyproject.toml",
-  "go.mod",
-  "README.md",
-] as const;
-
-const SENSITIVE_FILE_PATTERN =
-  /(?:^|\/)(?:\.env(?:\.|$)|.*\.pem$|.*\.key$|.*\.p12$|.*\.pfx$|id_rsa|id_ed25519|credentials|secrets?\.)/i;
-
-const STOP_WORDS = new Set([
-  "that",
-  "this",
-  "with",
-  "from",
-  "have",
-  "will",
-  "make",
-  "sure",
-  "when",
-  "where",
-  "what",
-  "which",
-  "into",
-  "then",
-  "than",
-  "them",
-  "they",
-  "there",
-  "their",
-  "about",
-  "should",
-  "could",
-  "would",
-  "need",
-  "want",
-  "please",
-  "based",
-  "project",
-  "files",
-  "file",
-  "code",
-  "change",
-  "changes",
-  "update",
-  "create",
-  "remove",
-  "delete",
-  "button",
-  "click",
-]);
-
-export function extractPromptKeywords(prompt: string): ReadonlyArray<string> {
-  const seen = new Set<string>();
-  const keywords: string[] = [];
-  for (const match of prompt.matchAll(/[A-Za-z][A-Za-z0-9_-]{3,}/g)) {
-    const token = match[0];
-    const lower = token.toLowerCase();
-    if (STOP_WORDS.has(lower) || seen.has(lower)) continue;
-    seen.add(lower);
-    keywords.push(token);
-    if (keywords.length >= MAX_KEYWORD_SEARCHES) break;
+function sanitizeProvidedContext(context: PromptProjectContext): PromptProjectContext | null {
+  const fileTree = context.fileTree
+    .filter((entry) => !isSensitivePromptContextPath(entry))
+    .slice(0, MAX_PROMPT_CONTEXT_FILE_TREE_ENTRIES);
+  const matchedFiles = context.matchedFiles
+    .filter((entry) => !isSensitivePromptContextPath(entry))
+    .slice(0, 40);
+  const excerpts: Array<{ readonly path: string; readonly content: string }> = [];
+  let budget = MAX_PROMPT_CONTEXT_TOTAL_CHARS;
+  for (const excerpt of context.excerpts) {
+    if (budget <= 0 || isSensitivePromptContextPath(excerpt.path)) continue;
+    const content = truncatePromptContextExcerpt(
+      excerpt.content.trim(),
+      Math.min(MAX_PROMPT_CONTEXT_EXPLICIT_FILE_CHARS, budget),
+    );
+    if (content.length === 0) continue;
+    excerpts.push({ path: excerpt.path, content });
+    budget -= content.length;
   }
-  return keywords;
-}
-
-export function extractPromptFileReferences(prompt: string): ReadonlyArray<string> {
-  const seen = new Set<string>();
-  const refs: string[] = [];
-  const add = (raw: string) => {
-    const cleaned = raw.replace(/^@+/, "").replace(/[),.;:!?]+$/, "");
-    if (!cleaned || cleaned.startsWith("/") || cleaned.includes("..")) return;
-    if (SENSITIVE_FILE_PATTERN.test(cleaned) || seen.has(cleaned)) return;
-    seen.add(cleaned);
-    refs.push(cleaned);
-  };
-
-  for (const match of prompt.matchAll(/@([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)/g)) {
-    if (match[1]) add(match[1]);
+  if (fileTree.length === 0 && matchedFiles.length === 0 && excerpts.length === 0) {
+    return null;
   }
-  for (const match of prompt.matchAll(/(?:^|\s)([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+)/g)) {
-    if (match[1]) add(match[1]);
-  }
-  return refs.slice(0, MAX_EXPLICIT_FILE_READS);
-}
-
-interface PromptProjectContext {
-  readonly fileTree: ReadonlyArray<string>;
-  readonly matchedFiles: ReadonlyArray<string>;
-  readonly excerpts: ReadonlyArray<{ readonly path: string; readonly content: string }>;
+  return { fileTree, matchedFiles, excerpts };
 }
 
 function buildPromptEnhancementPrompt(
@@ -158,15 +94,6 @@ function buildPromptEnhancementPrompt(
   return sections.join("\n");
 }
 
-function isSensitivePath(relativePath: string): boolean {
-  return SENSITIVE_FILE_PATTERN.test(relativePath.replaceAll("\\", "/"));
-}
-
-function truncateExcerpt(content: string, maxChars: number): string {
-  if (content.length <= maxChars) return content;
-  return `${content.slice(0, maxChars)}\n... [truncated]`;
-}
-
 export class PromptEnhancement extends Context.Service<
   PromptEnhancement,
   {
@@ -185,7 +112,7 @@ const make = Effect.gen(function* () {
 
   const readBoundedWorkspaceFile = Effect.fn("PromptEnhancement.readBoundedWorkspaceFile")(
     function* (cwd: string, relativePath: string, maxChars: number) {
-      if (isSensitivePath(relativePath)) return null;
+      if (isSensitivePromptContextPath(relativePath)) return null;
       const root = path.resolve(cwd);
       const resolved = path.resolve(root, relativePath);
       if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) return null;
@@ -195,7 +122,7 @@ const make = Effect.gen(function* () {
       if (content === null || content.includes("\u0000")) return null;
       const trimmed = content.trim();
       if (trimmed.length === 0) return null;
-      return truncateExcerpt(trimmed, maxChars);
+      return truncatePromptContextExcerpt(trimmed, maxChars);
     },
   );
 
@@ -207,25 +134,25 @@ const make = Effect.gen(function* () {
     if (!exists) return null;
 
     const treeResult = yield* workspaceEntries
-      .search({ cwd, query: "", limit: MAX_FILE_TREE_ENTRIES })
+      .search({ cwd, query: "", limit: MAX_PROMPT_CONTEXT_FILE_TREE_ENTRIES })
       .pipe(Effect.orElseSucceed(() => null));
     const fileTree = (treeResult?.entries ?? [])
       .map((entry) => entry.path)
-      .filter((entryPath) => !isSensitivePath(entryPath));
+      .filter((entryPath) => !isSensitivePromptContextPath(entryPath));
 
     const matchedSet = new Set<string>();
     for (const keyword of extractPromptKeywords(draftPrompt)) {
       const searchResult = yield* workspaceEntries
-        .search({ cwd, query: keyword, limit: MAX_KEYWORD_RESULTS })
+        .search({ cwd, query: keyword, limit: MAX_PROMPT_CONTEXT_KEYWORD_RESULTS })
         .pipe(Effect.orElseSucceed(() => null));
       for (const entry of searchResult?.entries ?? []) {
-        if (!isSensitivePath(entry.path)) matchedSet.add(entry.path);
+        if (!isSensitivePromptContextPath(entry.path)) matchedSet.add(entry.path);
       }
     }
 
     const excerpts: Array<{ readonly path: string; readonly content: string }> = [];
     const seenExcerptPaths = new Set<string>();
-    let budget = MAX_TOTAL_CONTEXT_CHARS;
+    let budget = MAX_PROMPT_CONTEXT_TOTAL_CHARS;
 
     const addExcerpt = Effect.fnUntraced(function* (relativePath: string, maxChars: number) {
       if (budget <= 0 || seenExcerptPaths.has(relativePath)) return;
@@ -238,12 +165,12 @@ const make = Effect.gen(function* () {
     });
 
     for (const ref of extractPromptFileReferences(draftPrompt)) {
-      yield* addExcerpt(ref, MAX_EXPLICIT_FILE_CHARS);
+      yield* addExcerpt(ref, MAX_PROMPT_CONTEXT_EXPLICIT_FILE_CHARS);
     }
 
-    for (const guidePath of PROJECT_GUIDE_FILES) {
+    for (const guidePath of PROMPT_CONTEXT_GUIDE_FILES) {
       if (budget <= 0) break;
-      yield* addExcerpt(guidePath, MAX_GUIDE_FILE_CHARS);
+      yield* addExcerpt(guidePath, MAX_PROMPT_CONTEXT_GUIDE_FILE_CHARS);
     }
 
     const matchedFiles = [...matchedSet].slice(0, 40);
@@ -266,18 +193,29 @@ const make = Effect.gen(function* () {
         ),
       );
 
-      const context = input.cwd ? yield* collectProjectContext(input.cwd, input.prompt) : null;
-      const generationCwd =
-        input.cwd ??
-        (yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-prompt-enhance-" }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new PromptEnhanceError({
-                detail: "Could not prepare a temporary working directory.",
-                cause,
-              }),
-          ),
-        ));
+      const providedContext = input.projectContext
+        ? sanitizeProvidedContext(input.projectContext)
+        : null;
+      const context =
+        providedContext ??
+        (input.cwd ? yield* collectProjectContext(input.cwd, input.prompt) : null);
+
+      const useLocalCwd =
+        input.cwd !== undefined &&
+        input.projectContext === undefined &&
+        (yield* fileSystem.exists(input.cwd).pipe(Effect.orElseSucceed(() => false)));
+
+      const generationCwd = useLocalCwd
+        ? input.cwd
+        : yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-prompt-enhance-" }).pipe(
+            Effect.mapError(
+              (cause) =>
+                new PromptEnhanceError({
+                  detail: "Could not prepare a temporary working directory.",
+                  cause,
+                }),
+            ),
+          );
 
       const generated = yield* textGeneration
         .generatePromptEnhancement({

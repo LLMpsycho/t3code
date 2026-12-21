@@ -82,4 +82,52 @@ describe("PromptEnhancement", () => {
       expect(capturedPrompt).not.toContain("do-not-leak");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
+
+  it.effect("uses provided remote projectContext without needing a local checkout", () =>
+    Effect.gen(function* () {
+      let capturedPrompt = "";
+      const fakeTextGeneration = Layer.succeed(
+        TextGeneration.TextGeneration,
+        TextGeneration.TextGeneration.of(
+          TextGenerationOperations.fromRunner("TestTextGeneration", (request) => {
+            capturedPrompt = request.prompt;
+            return TextGenerationOperations.decodeJsonReply(
+              request,
+              "TestTextGeneration",
+              JSON.stringify({
+                enhancedPrompt: "Update remote api/handler.ts to return structured errors.",
+              }),
+            );
+          }),
+        ),
+      );
+
+      const layer = PromptEnhancement.layer.pipe(
+        Layer.provide(fakeTextGeneration),
+        Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
+        Layer.provide(WorkspaceEntries.layer.pipe(Layer.provide(WorkspacePaths.layer))),
+      );
+
+      const result = yield* Effect.flatMap(PromptEnhancement.PromptEnhancement, (service) =>
+        service.enhance({
+          prompt: "fix handler errors",
+          projectContext: {
+            fileTree: ["api/handler.ts", ".env"],
+            matchedFiles: ["api/handler.ts"],
+            excerpts: [
+              { path: "api/handler.ts", content: "export function handle() {}" },
+              { path: ".env", content: "SECRET=should-be-stripped" },
+            ],
+          },
+        }),
+      ).pipe(Effect.provide(layer));
+
+      expect(result.enhancedPrompt).toBe(
+        "Update remote api/handler.ts to return structured errors.",
+      );
+      expect(capturedPrompt).toContain("api/handler.ts");
+      expect(capturedPrompt).toContain("export function handle()");
+      expect(capturedPrompt).not.toContain("should-be-stripped");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 });

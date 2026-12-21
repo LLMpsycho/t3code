@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -17,8 +18,24 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
+
+function isUnsupportedPromptEnhanceError(error: unknown, message: string | null): boolean {
+  if (message?.includes("Unknown request tag")) return true;
+  if (error instanceof Error) {
+    if (error.message.includes("Unknown request tag")) return true;
+    if (
+      "cause" in error &&
+      error.cause instanceof Error &&
+      error.cause.message.includes("Unknown request tag")
+    ) {
+      return true;
+    }
+  }
+  return String(error ?? "").includes("Unknown request tag");
+}
 
 export function ComposerEnhancePromptButton({
   environmentId,
@@ -38,8 +55,12 @@ export function ComposerEnhancePromptButton({
   const gt = useGT();
   const messages = useMessages();
   const draft = useComposerThreadDraft(draftTarget);
+  const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const enhancePrompt = useAtomCommand(projectEnvironment.enhancePrompt, {
+    reportFailure: false,
+  });
+  const collectPromptContext = useAtomCommand(projectEnvironment.collectPromptContext, {
     reportFailure: false,
   });
 
@@ -56,7 +77,7 @@ export function ComposerEnhancePromptButton({
     const originalPrompt = draft.prompt;
     setIsEnhancing(true);
     void (async () => {
-      const result = await enhancePrompt({
+      let result = await enhancePrompt({
         environmentId,
         input: {
           prompt: originalPrompt,
@@ -64,6 +85,38 @@ export function ComposerEnhancePromptButton({
           ...(projectId ? { projectId } : {}),
         },
       });
+
+      // Remote environments running official T3 Code lack `prompt.enhance`: read their
+      // project files via standard upstream RPCs and enhance through the local fork server.
+      if (
+        result._tag === "Failure" &&
+        !isAtomCommandInterrupted(result) &&
+        localEnvironmentId !== null &&
+        localEnvironmentId !== environmentId
+      ) {
+        const failure = squashAtomCommandFailure(result);
+        if (isUnsupportedPromptEnhanceError(failure, thrownErrorMessage(failure, messages))) {
+          const contextResult =
+            cwd !== null
+              ? await collectPromptContext({
+                  environmentId,
+                  input: { cwd, prompt: originalPrompt },
+                })
+              : null;
+          const projectContext =
+            contextResult !== null && contextResult._tag === "Success"
+              ? (contextResult.value ?? undefined)
+              : undefined;
+          result = await enhancePrompt({
+            environmentId: localEnvironmentId,
+            input: {
+              prompt: originalPrompt,
+              ...(projectContext !== undefined ? { projectContext } : {}),
+            },
+          });
+        }
+      }
+
       setIsEnhancing(false);
 
       if (result._tag === "Failure") {

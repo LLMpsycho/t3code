@@ -4,11 +4,24 @@ import { ModelSelection } from "./modelSelection.ts";
 
 const PROMPT_ENHANCE_MAX_CHARS = 50_000;
 
+const PromptProjectFileExcerpt = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  content: Schema.String.check(Schema.isMaxLength(8_000)),
+});
+
+export const PromptProjectContext = Schema.Struct({
+  fileTree: Schema.Array(TrimmedNonEmptyString),
+  matchedFiles: Schema.Array(TrimmedNonEmptyString),
+  excerpts: Schema.Array(PromptProjectFileExcerpt),
+});
+export type PromptProjectContext = typeof PromptProjectContext.Type;
+
 export const PromptEnhanceInput = Schema.Struct({
   prompt: TrimmedNonEmptyString.check(Schema.isMaxLength(PROMPT_ENHANCE_MAX_CHARS)),
   cwd: Schema.optional(TrimmedNonEmptyString),
   projectId: Schema.optional(ProjectId),
   modelSelection: Schema.optional(ModelSelection),
+  projectContext: Schema.optional(PromptProjectContext),
 });
 export type PromptEnhanceInput = typeof PromptEnhanceInput.Type;
 

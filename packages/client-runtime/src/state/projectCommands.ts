@@ -4,9 +4,22 @@ import {
   type EnvironmentId,
   ProjectId,
   type ProjectReadFileResult,
+  type PromptProjectContext,
   type ScopedProjectRef,
   WS_METHODS,
 } from "@t3tools/contracts";
+import {
+  extractPromptFileReferences,
+  extractPromptKeywords,
+  isSensitivePromptContextPath,
+  MAX_PROMPT_CONTEXT_EXPLICIT_FILE_CHARS,
+  MAX_PROMPT_CONTEXT_FILE_TREE_ENTRIES,
+  MAX_PROMPT_CONTEXT_GUIDE_FILE_CHARS,
+  MAX_PROMPT_CONTEXT_KEYWORD_RESULTS,
+  MAX_PROMPT_CONTEXT_TOTAL_CHARS,
+  PROMPT_CONTEXT_GUIDE_FILES,
+  truncatePromptContextExcerpt,
+} from "@t3tools/shared/promptContext";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -253,6 +266,74 @@ export function createProjectEnvironmentAtoms<R, E>(
     enhancePrompt: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:prompt:enhance",
       tag: WS_METHODS.promptEnhance,
+    }),
+    collectPromptContext: createEnvironmentCommand(runtime, {
+      label: "environment-data:prompt:collect-context",
+      execute: Effect.fn("projectCommands.collectPromptContext")(function* (input: {
+        readonly cwd: string;
+        readonly prompt: string;
+      }) {
+        const treeResult = yield* request(WS_METHODS.projectsSearchEntries, {
+          cwd: input.cwd,
+          query: "",
+          limit: MAX_PROMPT_CONTEXT_FILE_TREE_ENTRIES,
+        }).pipe(Effect.orElseSucceed(() => null));
+        const fileTree = (treeResult?.entries ?? [])
+          .map((entry) => entry.path)
+          .filter((entryPath) => !isSensitivePromptContextPath(entryPath));
+
+        const matchedSet = new Set<string>();
+        for (const keyword of extractPromptKeywords(input.prompt)) {
+          const searchResult = yield* request(WS_METHODS.projectsSearchEntries, {
+            cwd: input.cwd,
+            query: keyword,
+            limit: MAX_PROMPT_CONTEXT_KEYWORD_RESULTS,
+          }).pipe(Effect.orElseSucceed(() => null));
+          for (const entry of searchResult?.entries ?? []) {
+            if (!isSensitivePromptContextPath(entry.path)) matchedSet.add(entry.path);
+          }
+        }
+
+        const excerpts: Array<{ readonly path: string; readonly content: string }> = [];
+        const seen = new Set<string>();
+        let budget = MAX_PROMPT_CONTEXT_TOTAL_CHARS;
+
+        const readRemoteFile = Effect.fnUntraced(function* (
+          relativePath: string,
+          maxChars: number,
+        ) {
+          if (budget <= 0 || seen.has(relativePath) || isSensitivePromptContextPath(relativePath)) {
+            return;
+          }
+          const result = yield* request(WS_METHODS.projectsReadFile, {
+            cwd: input.cwd,
+            relativePath,
+            allowMissing: true,
+          }).pipe(Effect.orElseSucceed(() => null));
+          if (result === null || result.exists === false) return;
+          const trimmed = result.contents.trim();
+          if (trimmed.length === 0 || trimmed.includes("\u0000")) return;
+          const content = truncatePromptContextExcerpt(trimmed, Math.min(maxChars, budget));
+          seen.add(relativePath);
+          excerpts.push({ path: relativePath, content });
+          budget -= content.length;
+        });
+
+        for (const ref of extractPromptFileReferences(input.prompt)) {
+          yield* readRemoteFile(ref, MAX_PROMPT_CONTEXT_EXPLICIT_FILE_CHARS);
+        }
+        for (const guidePath of PROMPT_CONTEXT_GUIDE_FILES) {
+          if (budget <= 0) break;
+          yield* readRemoteFile(guidePath, MAX_PROMPT_CONTEXT_GUIDE_FILE_CHARS);
+        }
+
+        const matchedFiles = [...matchedSet].slice(0, 40);
+        if (fileTree.length === 0 && matchedFiles.length === 0 && excerpts.length === 0) {
+          return null;
+        }
+        const context: PromptProjectContext = { fileTree, matchedFiles, excerpts };
+        return context;
+      }),
     }),
     writeFile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:write-file",
