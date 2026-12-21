@@ -537,6 +537,11 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  PromptEnhanceError,
+  PromptEnhanceInput,
+  PromptEnhanceResult,
+} from "./promptEnhancement.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -549,6 +554,7 @@ export const WS_METHODS = {
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
+  promptEnhance: "prompt.enhance",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
@@ -1849,6 +1855,12 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
   error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
 });
 
+const WsPromptEnhanceRpc = Rpc.make(WS_METHODS.promptEnhance, {
+  payload: PromptEnhanceInput,
+  success: PromptEnhanceResult,
+  error: Schema.Union([PromptEnhanceError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
   payload: ProjectMutation,
   success: Project,
@@ -2953,6 +2965,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsCreateFromThreadRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,
+  WsPromptEnhanceRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,

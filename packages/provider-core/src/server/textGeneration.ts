@@ -121,10 +121,25 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export interface PromptEnhancementInput {
+  cwd: string;
+  prompt: string;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+}
+
+export interface PromptEnhancementResult {
+  enhancedPrompt: string;
+}
+
 export interface ProviderTextGeneration {
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;
+
+  readonly generatePromptEnhancement: (
+    input: PromptEnhancementInput,
+  ) => Effect.Effect<PromptEnhancementResult, TextGenerationError>;
 
   readonly generateCommitMessage: (
     input: CommitMessageGenerationInput,

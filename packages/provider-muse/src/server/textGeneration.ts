@@ -26,6 +26,7 @@ import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textG
 import {
   generatedThreadTitle,
   investigationUnsupported,
+  PromptEnhancementOutput,
   timeoutResponse,
   TranscriptionPostProcessingOutput,
 } from "@t3tools/provider-core/server/textGenerationOperations";
@@ -395,6 +396,16 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
         modelSelection: input.modelSelection,
       });
     });
+  const generatePromptEnhancement: ProviderTextGeneration["generatePromptEnhancement"] = Effect.fn(
+    "MuseTextGeneration.generatePromptEnhancement",
+  )(function* (input) {
+    return yield* runMuseJson({
+      operation: "generatePromptEnhancement",
+      prompt: input.prompt,
+      outputSchema: PromptEnhancementOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
   return {
@@ -404,5 +415,6 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generatePromptEnhancement,
   } satisfies ProviderTextGeneration;
 });

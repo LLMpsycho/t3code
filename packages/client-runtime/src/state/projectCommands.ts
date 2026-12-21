@@ -250,6 +250,10 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    enhancePrompt: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:prompt:enhance",
+      tag: WS_METHODS.promptEnhance,
+    }),
     writeFile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:write-file",
       tag: WS_METHODS.projectsWriteFile,

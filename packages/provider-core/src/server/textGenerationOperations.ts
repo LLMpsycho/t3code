@@ -21,11 +21,14 @@ import {
 } from "./textGenerationUtils.ts";
 
 export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: Schema.String });
+export const PromptEnhancementOutput = Schema.Struct({ enhancedPrompt: Schema.String });
 
 // Only for runners that decode JSON from plain text: with an enforced schema, also asking for
 // a JSON object makes some models put a JSON string inside the "transcription" field.
 const TRANSCRIPTION_JSON_REPLY_INSTRUCTION =
   'Return only a JSON object with a single "transcription" string containing the cleaned transcript. This response format overrides any output-format instructions above. Do not include Markdown fences or commentary.';
+const PROMPT_ENHANCEMENT_JSON_REPLY_INSTRUCTION =
+  'Return only a JSON object with a single "enhancedPrompt" string containing the enhanced prompt. Do not include Markdown fences or commentary.';
 
 export type Operation = keyof ProviderTextGeneration;
 
@@ -232,6 +235,20 @@ export function fromRunner(
       });
     });
 
+  const generatePromptEnhancement: ProviderTextGeneration["generatePromptEnhancement"] = Effect.fn(
+    `${name}.generatePromptEnhancement`,
+  )(function* (input) {
+    return yield* run({
+      operation: "generatePromptEnhancement",
+      cwd: input.cwd,
+      prompt: options?.enforcesOutputSchema
+        ? input.prompt
+        : `${input.prompt}\n\n${PROMPT_ENHANCEMENT_JSON_REPLY_INSTRUCTION}`,
+      outputSchema: PromptEnhancementOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
+
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = Effect.fn(
     `${name}.generateReviewGuide`,
   )(function* (input) {
@@ -251,5 +268,6 @@ export function fromRunner(
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generatePromptEnhancement,
   } satisfies ProviderTextGeneration;
 }

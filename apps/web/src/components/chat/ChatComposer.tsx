@@ -281,6 +281,7 @@ import {
   ComposerQueuedAttachmentRow,
   ComposerRestingImagePreviews,
 } from "./ComposerAttachmentStrip";
+import { ComposerEnhancePromptButton } from "./ComposerEnhancePromptButton";
 import {
   CollapsedComposerStopAction,
   ComposerPrimaryActions,
@@ -4958,6 +4959,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       />
     ) : null;
+  const replaceEnhancedPromptStable = useStableCallback((nextPrompt: string) => {
+    setPrompt(nextPrompt);
+    promptRef.current = nextPrompt;
+    composerEditorRef.current?.focusAtEnd();
+  });
+  const composerEnhancePromptButton =
+    !speechInput.freezesEditor && pendingUserInputs.length === 0 ? (
+      <ComposerEnhancePromptButton
+        environmentId={environmentId}
+        draftTarget={composerDraftTarget}
+        cwd={gitCwd}
+        projectId={activeProjectId}
+        disabled={!canOperateThread}
+        onReplacePrompt={replaceEnhancedPromptStable}
+      />
+    ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -5438,7 +5455,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {composerAttachButton || composerEnhancePromptButton ? (
+                  <div className="me-2 flex items-center gap-0.5">
+                    {composerAttachButton}
+                    {composerEnhancePromptButton}
+                  </div>
+                ) : null}
                 {keys.length > 0 ? (
                   <Button
                     type="button"
