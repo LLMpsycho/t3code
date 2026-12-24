@@ -1,13 +1,10 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import {
-  type EnvironmentId,
-  ProjectId,
-  type ProjectReadFileResult,
-  type PromptProjectContext,
-  type ScopedProjectRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ProjectReadFileResult } from "@t3tools/contracts/project";
+import type { PromptProjectContext } from "@t3tools/contracts/promptEnhancement";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   extractPromptFileReferences,
   extractPromptKeywords,
@@ -26,7 +23,8 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   type EnvironmentRpcInput,
@@ -55,7 +53,16 @@ export type {
 export type OptimisticProjectFile = {
   readonly data: ProjectReadFileResult;
 } & (
-  | { readonly saved: false }
+  | {
+      readonly saved: false;
+      /**
+       * Revisions of the texts a save may replace: what the person saw before the edit, and what a
+       * save that got no answer may have left. Null is the person's decision to replace anything.
+       */
+      readonly replaces: ReadonlyArray<string> | null;
+      /** The file has another text on disk, so only a save that the person decided on goes out. */
+      readonly changedOnDisk: boolean;
+    }
   | {
       readonly saved: true;
       /** Only this query's next successful answer can replace the saved contents. */

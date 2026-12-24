@@ -1,4 +1,4 @@
-import type { GitStackedAction, VcsStatusResult } from "@t3tools/contracts";
+import type { GitStackedAction, VcsStatusResult } from "@t3tools/contracts/git";
 import {
   changeRequestTerminologyFor,
   type GitActionIconName,

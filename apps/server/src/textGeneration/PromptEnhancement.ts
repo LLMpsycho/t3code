@@ -3,7 +3,7 @@ import {
   type PromptEnhanceInput,
   type PromptEnhanceResult,
   type PromptProjectContext,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/promptEnhancement";
 import {
   extractPromptFileReferences,
   extractPromptKeywords,
