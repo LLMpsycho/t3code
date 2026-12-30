@@ -86,6 +86,8 @@ Consult the [internal docs](docs/README.md#internals) for unfamiliar constraints
 
 ## Pull requests
 
+- Work only in the `LLMpsycho/t3code` fork. Keep pull requests and merges in that fork.
+- Push only to `dev` on `LLMpsycho/t3code`. Never push to `main` or to upstream. Verify the push URL and destination branch before each push.
 - Only open a PR on explicit request. One request, one PR unless asked to split. Check `git remote get-url origin` before forge commands and use the matching tools. See [contribution policy](CONTRIBUTING.md#one-problem).
 - Use a plain conventional title and the [PR template](.github/pull_request_template.md), including **Surfaces**, verification and model/harness credit. Capture before/after images for UI changes and a short video for motion or timing. Upload PR evidence to GitHub. Never commit PR-only assets.
 - When babysitting, call `watch_pull_request` and end the turn. Never poll. Verify findings against source, fix real ones and explain dismissals. Stay quiet until something changes. Stop when bots are green on the latest commit.
